@@ -11,6 +11,7 @@ extension Notification.Name {
     static let newgitIntentAddNewRepo = Notification.Name("Newgit.Intent.AddNewRepo")
     static let newgitIntentAddExistingRepo = Notification.Name("Newgit.Intent.AddExistingRepo")
     static let newgitOpenRepository = Notification.Name("Newgit.OpenRepository")
+    static let newgitShowHome = Notification.Name("Newgit.ShowHome")
     static let newgitOpenIssues = Notification.Name("Newgit.OpenIssues")
     static let newgitOpenRelease = Notification.Name("Newgit.OpenRelease")
     static let newgitOpenIssuesInSelectedRepo = Notification.Name("Newgit.OpenIssuesInSelectedRepo")

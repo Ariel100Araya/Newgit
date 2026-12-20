@@ -22,97 +22,118 @@ struct AddNewRepoView: View {
     @State private var publishOutput: String = ""
     @State private var showPublishAlert: Bool = false
     @State private var publishMessage: String = ""
-    var body: some View {
-        VStack(alignment: .leading) {
-            Text("Enter a project directory")
-            HStack {
-                TextField("Project Directory", text: $projectDirectory)
-                    .frame(minWidth: 400)
-                if #available(macOS 26.0, *) {
-                    Button("Browse") {
-                        browseForDirectory()
-                    }
-                    .glassEffect()
-                    .padding(.leading, 6)
-                } else {
-                    // Fallback on earlier versions
-                    Button("Browse") {
-                        browseForDirectory()
-                    }
-                    .padding(.leading, 6)
-                }
-            }
-            .padding(.bottom)
-            Text("Enter a title")
-            TextField("Enter a title", text: $projectTitle)
-            .onChange(of: projectTitle) { _, newValue in
-                let sanitized = RepoNameSanitizer.forTyping(newValue)
-                if sanitized != newValue {
-                    projectTitle = sanitized
-                }
-            }
-            .padding(.bottom)
-            Toggle(isOn: $makePrivate) {
-                Text("Make repository private on GitHub")
-            }
-            .padding(.bottom)
+    private var isInputEmpty: Bool {
+        projectTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+        projectDirectory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
-            HStack {
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Create New Repository")
+                        .font(.title2)
+                        .bold()
+                    Text("Initialize a local repo and optionally publish it to GitHub")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.bottom)
+
+                Text("Visibility on GitHub")
+                    .font(.headline)
+                Picker("Visibility on GitHub", selection: $makePrivate) {
+                    Text("Public").tag(false)
+                    Text("Private").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding(.bottom)
+                
+                Text("Enter a project directory")
+                    .font(.headline)
+                HStack {
+                    TextField("Project Directory", text: $projectDirectory)
+                        .frame(minWidth: 400)
+                    Button("Browse") {
+                        browseForDirectory()
+                    }
+                    .padding(.leading, 6)
+                }
+                .padding(.bottom)
+
+                Text("Enter a title")
+                    .font(.headline)
+                TextField("Enter a title", text: $projectTitle)
+                    .onChange(of: projectTitle) { _, newValue in
+                        let sanitized = RepoNameSanitizer.forTyping(newValue)
+                        if sanitized != newValue {
+                            projectTitle = sanitized
+                        }
+                    }
+            }
+            .padding()
+
+            Divider()
+
+            HStack(spacing: 10) {
+                if isPublishing {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+
+                Spacer()
+
+                Button("Cancel") {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+
                 Button("Create & Publish") {
                     Task { await createAndPublishRepo() }
                 }
-                .disabled(projectTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || projectDirectory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isPublishing)
                 .buttonStyle(.borderedProminent)
-
-                if isPublishing {
-                    ProgressView().scaleEffect(0.9)
-                }
+                .disabled(isInputEmpty || isPublishing)
             }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 14)
         }
-        .padding()
         .navigationTitle("Add Repository")
         .accessibilityIdentifier("add-new-repo-screen")
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button("Add Repository") {
-                    // Validate inputs
-                    let sanitizedTitle = RepoNameSanitizer.forSaving(projectTitle)
-                    let trimmedPath = projectDirectory.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !sanitizedTitle.isEmpty, !trimmedPath.isEmpty else {
-                        saveMessage = "Please enter both a project title and directory."
-                        showSaveAlert = true
-                        return
-                    }
-
-                    let repo = SavedRepo(name: sanitizedTitle, path: trimmedPath)
-                    modelContext.insert(repo)
-                    do {
-                        try modelContext.save()
-                        SavedRepoBackupStore.shared.sync(repos: savedRepos + [repo])
-                        saveMessage = "Saved \(sanitizedTitle)"
-                    } catch {
-                        saveMessage = "Save failed: \(error.localizedDescription)"
-                        print("ModelContext save error: \(error)")
-                    }
-                    showSaveAlert = true
-                    // Clear inputs after adding
-                    projectTitle = ""
-                    projectDirectory = ""
-                 }
-                 .padding(.horizontal)
-                 .buttonStyle(.borderedProminent)
-                 .disabled(projectTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || projectDirectory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-             }
-         }
         .alert(saveMessage, isPresented: $showSaveAlert) {
             Button("OK", role: .cancel) {}
-         }
+        }
         .alert(publishMessage, isPresented: $showPublishAlert) {
             Button("OK", role: .cancel) {}
-         }
-     }
+        }
+    }
 
     // MARK: - Helpers
+    private func addRepository() {
+        // Validate inputs
+        let sanitizedTitle = RepoNameSanitizer.forSaving(projectTitle)
+        let trimmedPath = projectDirectory.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !sanitizedTitle.isEmpty, !trimmedPath.isEmpty else {
+            saveMessage = "Please enter both a project title and directory."
+            showSaveAlert = true
+            return
+        }
+
+        let repo = SavedRepo(name: sanitizedTitle, path: trimmedPath)
+        modelContext.insert(repo)
+        do {
+            try modelContext.save()
+            SavedRepoBackupStore.shared.sync(repos: savedRepos + [repo])
+            saveMessage = "Saved \(sanitizedTitle)"
+        } catch {
+            saveMessage = "Save failed: \(error.localizedDescription)"
+            print("ModelContext save error: \(error)")
+        }
+        showSaveAlert = true
+        // Clear inputs after adding
+        projectTitle = ""
+        projectDirectory = ""
+    }
     private func browseForDirectory() {
         #if os(macOS)
         let panel = NSOpenPanel()

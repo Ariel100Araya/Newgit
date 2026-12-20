@@ -34,93 +34,92 @@ struct AddRepoView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading) {
-            Text("Enter a project directory")
-            HStack {
-                TextField("Project Directory", text: $projectDirectory)
-                    .frame(minWidth: 400)
-                if #available(macOS 26.0, *) {
-                    Button("Browse") {
-                        browseForDirectory()
+        VStack(spacing: 0) {
+            VStack(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Add Existing Repository")
+                        .font(.title2)
+                        .bold()
+                    Text("Select a repo from your computer to manage in Newgit")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.bottom)
+                Text("Enter a project directory")
+                    .font(.headline)
+                HStack {
+                    TextField("Project Directory", text: $projectDirectory)
+                        .frame(minWidth: 400)
+                        // Fallback on earlier versions
+                        Button("Browse") {
+                            browseForDirectory()
+                        }
+                        .padding(.leading, 6)
+                }
+                .padding(.bottom)
+                Text("Enter a title")
+                    .font(.headline)
+                TextField("Enter a title", text: $projectTitle)
+                .onChange(of: projectTitle) { _, newValue in
+                    let sanitized = RepoNameSanitizer.forTyping(newValue)
+                    if sanitized != newValue {
+                        projectTitle = sanitized
                     }
-                    .glassEffect()
-                    .padding(.leading, 6)
-                } else {
-                    // Fallback on earlier versions
-                    Button("Browse") {
-                        browseForDirectory()
+                }
+                .padding(.bottom)
+             
+                // Show the saved repos and allow deleting
+                List {
+                    ForEach(savedRepos, id: \.id) { repo in
+                        VStack(alignment: .leading) {
+                            Text(repo.name)
+                            Text(repo.path)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(.vertical, 4)
                     }
-                    .padding(.leading, 6)
-                }
-            }
-            .padding(.bottom)
-            Text("Enter a title")
-            TextField("Enter a title", text: $projectTitle)
-            .onChange(of: projectTitle) { _, newValue in
-                let sanitized = RepoNameSanitizer.forTyping(newValue)
-                if sanitized != newValue {
-                    projectTitle = sanitized
-                }
-            }
-            .padding(.bottom)
-            if #available(macOS 26.0, *) {
-                Button("Add Repository") {
-                    addRepo()
-                }
-                .buttonStyle(.borderedProminent)
-                .glassEffect()
-                .disabled(projectTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || projectDirectory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            } else {
-                // Fallback on earlier versions
-                Button("Add Repository") {
-                    addRepo()
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(projectTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || projectDirectory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-         
-            // Show the saved repos and allow deleting
-            List {
-                ForEach(savedRepos, id: \.id) { repo in
-                    VStack(alignment: .leading) {
-                        Text(repo.name)
-                        Text(repo.path)
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    .padding(.vertical, 4)
-                }
-                .onDelete { indices in
-                    let deletedIDs = Set(indices.map { savedRepos[$0].id })
-                    for index in indices {
-                        let repo = savedRepos[index]
-                        modelContext.delete(repo)
-                        print("AddRepoView: deleted repo id=\(repo.id)")
-                    }
-                    do {
-                        try modelContext.save()
-                        SavedRepoBackupStore.shared.sync(repos: savedRepos.filter { !deletedIDs.contains($0.id) })
-                    } catch {
-                        saveMessage = "Delete failed: \(error.localizedDescription)"
-                        showSaveAlert = true
+                    .onDelete { indices in
+                        let deletedIDs = Set(indices.map { savedRepos[$0].id })
+                        for index in indices {
+                            let repo = savedRepos[index]
+                            modelContext.delete(repo)
+                            print("AddRepoView: deleted repo id=\(repo.id)")
+                        }
+                        do {
+                            try modelContext.save()
+                            SavedRepoBackupStore.shared.sync(repos: savedRepos.filter { !deletedIDs.contains($0.id) })
+                        } catch {
+                            saveMessage = "Delete failed: \(error.localizedDescription)"
+                            showSaveAlert = true
+                        }
                     }
                 }
             }
-        }
-        .padding()
-        .navigationTitle("Add Repository")
-        .accessibilityIdentifier("add-repo-screen")
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button("Add Repository") {
+            .padding()
+
+            Divider()
+
+            HStack(spacing: 10) {
+                Spacer()
+
+                Button("Cancel") {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+
+                Button("Add") {
                     // Use the same validated code path as the main Add button
                     addRepo()
                 }
-                .padding(.horizontal)
                 .buttonStyle(.borderedProminent)
                 .disabled(projectTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || projectDirectory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 14)
         }
+        .navigationTitle("Add Repository")
+        .accessibilityIdentifier("add-repo-screen")
         // Generic save/failure alert
         .alert(saveMessage, isPresented: $showSaveAlert) {
             Button("OK", role: .cancel) {}

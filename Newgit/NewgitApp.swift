@@ -46,6 +46,11 @@ struct NewgitApp: App {
             NewgitMenuCommands(commandCenter: commandCenter)
         }
 #endif
+#if os(macOS)
+        Settings {
+            LaunchSettingsView()
+        }
+#endif
     }
 
     // Small root view that inspects the saved repos and chooses the initial screen.
@@ -212,6 +217,28 @@ struct NewgitApp: App {
 }
 
 #if os(macOS)
+private struct LaunchSettingsView: View {
+    @AppStorage(LaunchPreferences.openHomeOnLaunchKey) private var openHomeOnLaunch: Bool = true
+
+    var body: some View {
+        Form {
+            Toggle("Open Newgit Home on launch", isOn: $openHomeOnLaunch)
+            Text(
+                openHomeOnLaunch
+                ? "Newgit will show the Home screen when you open the app."
+                : "Newgit will reopen the last repository you were working on."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .formStyle(.grouped)
+        .frame(width: 420)
+        .padding(.vertical, 8)
+    }
+}
+#endif
+
+#if os(macOS)
 private func touchBarButton(_ title: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
         Text(title)
@@ -281,6 +308,11 @@ private struct NewgitMenuCommands: Commands {
 
         CommandGroup(after: .toolbar) {
             Section("Repository Views") {
+                Button("Show Home") {
+                    NotificationCenter.default.post(name: .newgitShowHome, object: nil)
+                }
+                .keyboardShortcut("0", modifiers: [.command])
+
                 Button("Show Issues") {
                     guard let selectedPath else { return }
                     NotificationCenter.default.post(name: .newgitOpenIssues, object: selectedPath)

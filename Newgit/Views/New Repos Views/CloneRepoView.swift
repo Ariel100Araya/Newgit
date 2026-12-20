@@ -30,6 +30,7 @@ struct CloneRepoView: View {
     }
     @State private var ghRepos: [GHRepo] = []
     @State private var selectedGHRepo: GHRepo? = nil
+    @State private var searchText: String = ""
     @State private var useHTTPS: Bool = true
     @State private var ghAuthMessage: String = ""
     @State private var showGHAuthAlert: Bool = false
@@ -40,161 +41,320 @@ struct CloneRepoView: View {
     @State private var showCloneAlert: Bool = false
     @State private var cloneMessage: String = ""
 
+    private var filteredGHRepos: [GHRepo] {
+        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return ghRepos }
+        return ghRepos.filter { repo in
+            repo.name.localizedCaseInsensitiveContains(trimmed) ||
+            repo.url.localizedCaseInsensitiveContains(trimmed) ||
+            repo.sshUrl.localizedCaseInsensitiveContains(trimmed)
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .leading) {
-            HStack {
-                Text("Select a GitHub repo or paste a clone link")
+        HStack(alignment: .top, spacing: 0) {
+            reposPane
+                .frame(minWidth: 250, idealWidth: 290, maxWidth: 330)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background(Color.primary.opacity(0.02))
+
+            Divider()
+
+            detailsPane
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .frame(minWidth: 780, idealWidth: 860, minHeight: 440, idealHeight: 500)
+        .navigationTitle("Add Repository")
+        .accessibilityIdentifier("clone-repo-screen")
+        .alert(saveMessage, isPresented: $showSaveAlert) {
+            Button("OK", role: .cancel) {}
+        }
+        .alert(cloneMessage, isPresented: $showCloneAlert) {
+            Button("OK", role: .cancel) {}
+        }
+        .onAppear {
+            loadGHRepos()
+        }
+    }
+
+    // MARK: - Panes
+
+    private var reposPane: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text("Repositories")
+                    .font(.headline)
+
+                if !ghRepos.isEmpty {
+                    let countText = searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? "\(ghRepos.count)"
+                        : "\(filteredGHRepos.count) of \(ghRepos.count)"
+                    Text(countText)
+                        .font(.caption2)
+                        .fontWeight(.medium)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.secondary.opacity(0.12), in: Capsule())
+                }
+
                 Spacer()
-                Button("Refresh") {
+
+                Button {
                     loadGHRepos()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
                 }
-                .padding(.trailing, 4)
+                .buttonStyle(.borderless)
+                .help("Refresh GitHub repositories")
+                .accessibilityLabel("Refresh")
             }
+            .padding(.horizontal, 14)
+            .padding(.top, 16)
 
-            // GH repo list: selectable buttons
-            if ghRepos.isEmpty {
-                Text("No GitHub repos found. Make sure 'gh' is installed and authenticated.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .padding(.bottom, 6)
+            repoSearchField
+                .padding(.horizontal, 14)
+
+            Divider()
+
+            if filteredGHRepos.isEmpty {
+                emptyReposView
+                    .padding(.horizontal, 14)
+                    .padding(.top, 8)
+                Spacer()
             } else {
-                List(ghRepos) { repo in
-                    Button(action: {
-                        selectGHRepo(repo)
-                    }) {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(repo.name)
-                                //Text(repo.sshUrl)
-                                    //.font(.caption)
-                                    //.foregroundColor(.secondary)
-                                Text(repo.url)
-                                    .font(.caption2)
-                                    .foregroundColor(.secondary)
-                            }
-                            Spacer()
-                            if selectedGHRepo == repo {
-                                Image(systemName: "checkmark")
-                            }
+                ScrollView {
+                    LazyVStack(spacing: 4) {
+                        ForEach(filteredGHRepos) { repo in
+                            repoRow(repo)
                         }
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                }
-                .frame(minHeight: 120, idealHeight: 200)
-            }
-            
-            // Part of the SSH idea, kinda a bummer that it didn't work...
-            /*
-            Toggle("Use HTTPS for clone", isOn: $useHTTPS)
-                .padding(.vertical, 6)
-             */
-            Text("Enter a project directory")
-            HStack {
-                TextField("Project Directory", text: $projectDirectory)
-                    .frame(minWidth: 400)
-                if #available(macOS 26.0, *) {
-                    Button("Browse") {
-                        browseForDirectory()
-                    }
-                    .glassEffect()
-                    .padding(.leading, 6)
-                } else {
-                    // Fallback on earlier versions
-                    Button("Browse") {
-                        browseForDirectory()
-                    }
-                    .padding(.leading, 6)
-                }
-                Button("Scan for repos") {
-                    scanLocalRepos()
-                }
-                .padding(.leading, 6)
-            }
-            Text("Enter a title")
-            TextField("Enter a title", text: $projectTitle)
-            .onChange(of: projectTitle) { _, newValue in
-                let sanitized = RepoNameSanitizer.forTyping(newValue)
-                if sanitized != newValue {
-                    projectTitle = sanitized
-                }
-            }
-            .padding(.bottom)
-
-            Text("Repository link")
-            TextField("https://github.com/owner/repo or git@github.com:owner/repo.git", text: Binding(get: { projectLink }, set: { new in
-                projectLink = new
-                if selectedGHRepo != nil {
-                    selectedGHRepo = nil
-                }
-                autofillTitleFromLinkIfNeeded()
-            }))
-            .textFieldStyle(.roundedBorder)
-            .padding(.bottom, 6)
-
-            Text("Paste a GitHub HTTPS or SSH URL and Newgit will run the equivalent of `git clone <url>`.")
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .padding(.bottom)
-
-            // Clone controls
-            HStack {
-                Button("Clone") {
-                    Task { await performCloneAndAdd() }
-                }
-                .disabled(projectLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || projectDirectory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .buttonStyle(.bordered)
-                .padding(.trailing, 8)
-
-                if isCloning {
-                    ProgressView().scaleEffect(0.9)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
                 }
             }
         }
-        .padding()
-        .navigationTitle("Add Repository")
-        .accessibilityIdentifier("clone-repo-screen")
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button("Add Repository") {
-                    // Validate inputs
-                    let sanitizedTitle = RepoNameSanitizer.forSaving(projectTitle)
-                    let trimmedPath = projectDirectory.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !sanitizedTitle.isEmpty, !trimmedPath.isEmpty else {
-                        saveMessage = "Please enter both a project title and directory."
-                        showSaveAlert = true
-                        return
+    }
+
+    private var repoSearchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .font(.caption)
+            TextField("Search repositories…", text: $searchText)
+                .textFieldStyle(.plain)
+                .accessibilityIdentifier("clone-repo-search-field")
+            if !searchText.isEmpty {
+                Button {
+                    searchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(Color.primary.opacity(0.1), lineWidth: 1)
+        )
+    }
+
+    private var emptyReposView: some View {
+        VStack(spacing: 8) {
+            Image(systemName: ghRepos.isEmpty ? "tray" : "magnifyingglass")
+                .font(.title3)
+                .foregroundStyle(.tertiary)
+            Text(
+                ghRepos.isEmpty
+                    ? "No GitHub repos found. Make sure 'gh' is installed and authenticated."
+                    : "No repositories match \"\(searchText)\""
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            if !searchText.isEmpty {
+                Button("Clear Search") {
+                    searchText = ""
+                }
+                .buttonStyle(.link)
+                .font(.caption)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+        .padding(.horizontal, 10)
+    }
+
+    private func repoRow(_ repo: GHRepo) -> some View {
+        let isSelected = selectedGHRepo == repo
+        return Button {
+            selectGHRepo(repo)
+        } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(repo.name)
+                        .font(.body)
+                        .fontWeight(isSelected ? .semibold : .regular)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(repo.url)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Spacer(minLength: 4)
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.caption)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Color.accentColor)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                isSelected ? Color.accentColor.opacity(0.14) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var detailsPane: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Clone Repository")
+                            .font(.title2)
+                            .bold()
+                        Text("Select a GitHub repo or paste a clone link")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
 
-                    let repo = SavedRepo(name: sanitizedTitle, path: trimmedPath)
-                    modelContext.insert(repo)
-                    do {
-                        try modelContext.save()
-                        SavedRepoBackupStore.shared.sync(repos: savedRepos + [repo])
-                        saveMessage = "Saved \(sanitizedTitle)"
-                    } catch {
-                        saveMessage = "Save failed: \(error.localizedDescription)"
-                        print("ModelContext save error: \(error)")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Enter a project directory")
+                            .font(.headline)
+                        HStack(spacing: 8) {
+                            TextField("Project Directory", text: $projectDirectory)
+                                .textFieldStyle(.roundedBorder)
+                                Button("Browse") {
+                                    browseForDirectory()
+                                }
+                            // I added this button a year ago, knowing what it was, now i do not because idk why i need it lol
+                            /*
+                            Button("Scan for repos") {
+                                scanLocalRepos()
+                            }
+                             */
+                        }
                     }
-                    showSaveAlert = true
-                    // Clear inputs after adding
-                    projectTitle = ""
-                    projectDirectory = ""
-                 }
-                 .padding(.horizontal)
-                 .buttonStyle(.borderedProminent)
-                 .disabled(projectTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || projectDirectory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-              }
-          }
-         .alert(saveMessage, isPresented: $showSaveAlert) {
-             Button("OK", role: .cancel) {}
-          }
-        .alert(cloneMessage, isPresented: $showCloneAlert) {
-            Button("OK", role: .cancel) {}
-         }
-         .onAppear {
-             loadGHRepos()
-         }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Enter a title")
+                            .font(.headline)
+                        TextField("Enter a title", text: $projectTitle)
+                            .textFieldStyle(.roundedBorder)
+                            .onChange(of: projectTitle) { _, newValue in
+                                let sanitized = RepoNameSanitizer.forTyping(newValue)
+                                if sanitized != newValue {
+                                    projectTitle = sanitized
+                                }
+                            }
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Repository link")
+                            .font(.headline)
+                        TextField("https://github.com/owner/repo or git@github.com:owner/repo.git", text: Binding(get: { projectLink }, set: { new in
+                            projectLink = new
+                            if selectedGHRepo != nil {
+                                selectedGHRepo = nil
+                            }
+                            autofillTitleFromLinkIfNeeded()
+                        }))
+                        .textFieldStyle(.roundedBorder)
+
+                        Text("Paste a GitHub HTTPS or SSH URL and Newgit will run the equivalent of `git clone <url>`.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Divider()
+
+            HStack(spacing: 10) {
+                if isCloning {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Cloning…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Button("Cancel") {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+                
+                // what the heck was i thinking here?!? I already had this in another section...
+                /*
+                Button("Add Repository") {
+                    addExistingRepositoryEntry()
+                }
+                .buttonStyle(.bordered)
+                .disabled(projectTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || projectDirectory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                 
+                 */
+                Button("Clone") {
+                    Task { await performCloneAndAdd() }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(projectLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || projectDirectory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isCloning)
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 14)
+        }
+    }
+
+    private func addExistingRepositoryEntry() {
+        // Validate inputs
+        let sanitizedTitle = RepoNameSanitizer.forSaving(projectTitle)
+        let trimmedPath = projectDirectory.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !sanitizedTitle.isEmpty, !trimmedPath.isEmpty else {
+            saveMessage = "Please enter both a project title and directory."
+            showSaveAlert = true
+            return
+        }
+
+        let repo = SavedRepo(name: sanitizedTitle, path: trimmedPath)
+        modelContext.insert(repo)
+        do {
+            try modelContext.save()
+            SavedRepoBackupStore.shared.sync(repos: savedRepos + [repo])
+            saveMessage = "Saved \(sanitizedTitle)"
+        } catch {
+            saveMessage = "Save failed: \(error.localizedDescription)"
+            print("ModelContext save error: \(error)")
+        }
+        showSaveAlert = true
+        // Clear inputs after adding
+        projectTitle = ""
+        projectDirectory = ""
     }
 
     // MARK: - Helpers
