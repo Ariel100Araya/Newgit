@@ -16,6 +16,8 @@ struct PushView: View {
     @State private var commandInput: String = ""
     @State private var changeDirCommand: String = ""
     @State private var pushTitle: String = ""
+    @State private var showDescription: Bool = false
+    @State private var pushDescription: String = ""
     @State var projectDirectory: String
     // Callback invoked on successful push so parent can refresh repository state
     var onSuccess: (() -> Void)? = nil
@@ -81,6 +83,36 @@ struct PushView: View {
                         .buttonStyle(.borderedProminent)
                         .disabled(isProcessing)
                         .padding()
+                    }
+                }
+                .padding([.leading, .trailing])
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle("Add description", isOn: $showDescription.animation(.easeInOut(duration: 0.2)))
+                        .font(.subheadline)
+
+                    if showDescription {
+                        TextEditor(text: $pushDescription)
+                            .font(.body)
+                            .scrollContentBackground(.hidden)
+                            .frame(maxWidth: .infinity, minHeight: 80, maxHeight: 160)
+                            .padding(4)
+                            .background(Color(.textBackgroundColor))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .stroke(Color.gray.opacity(0.25))
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .overlay(alignment: .topLeading) {
+                                if pushDescription.isEmpty {
+                                    Text("Optional commit description...")
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 6)
+                                        .allowsHitTesting(false)
+                                }
+                            }
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
                 .padding([.leading, .bottom, .trailing])
@@ -288,10 +320,15 @@ struct PushView: View {
          isProcessing = true
          commandOutput = "Starting..."
 
+         let titleToCommit = pushTitle
+         let descriptionToCommit = showDescription
+             ? pushDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+             : ""
+
          // Run git commands on a background queue to avoid blocking the UI
          DispatchQueue.global(qos: .userInitiated).async {
              let dir = shellEscape(projectDirectory)
-             let msg = shellEscape(pushTitle)
+             let msg = shellEscape(titleToCommit)
 
              var combined = ""
 
@@ -314,8 +351,14 @@ struct PushView: View {
                  return
              }
 
-             // git commit
-             let commitCmd = "cd \(dir) && git commit -m \(msg)"
+             // git commit (append body paragraph with a second -m flag when provided)
+             let commitCmd: String
+             if descriptionToCommit.isEmpty {
+                 commitCmd = "cd \(dir) && git commit -m \(msg)"
+             } else {
+                 let body = shellEscape(descriptionToCommit)
+                 commitCmd = "cd \(dir) && git commit -m \(msg) -m \(body)"
+             }
              let commitRes = runCommand(commitCmd)
              combined += "$ \(commitCmd)\n" + commitRes.output + "\nexit=\(commitRes.status)\n\n"
 
