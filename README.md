@@ -1,16 +1,23 @@
 # Newgit
+
 ## GitHub has never looked this nice
-### This app is in Beta! If you have any issue open an issue or just email me at ariel@prettycoolwebsite.com. 
+
+### This app is in Beta! If you have any issue open an issue or just email me at ariel@prettycoolwebsite.com.
 
 ## Hi there!
+
 Hi! My name is Ariel and this is Newgit (pronounced new git) if you find a better name for this project, please let me know. 
 
-![Welcome!](screenshots/s3.png)
+![Pasted 2026 12 29 at 2.28.08 PM](.newgitdocs/pasted-2026-12-29-at-2-28-08-pm.jpg)
 
 ## Here to get the app?
+
 Press the releases tab on the right side and click on the latest!
 
 ## The idea
+
+![Pasted 2026 12 29 at 5.18.17 PM](.newgitdocs/pasted-2026-12-29-at-5-18-17-pm.png)
+
 Basically GitHub Desktop is based on Electron and although it works with multiple platforms it looks a little odd with the new design language of macOS, like a relic of the past of the days of macOS Yosemite. 
 
 It works by doing gh and git commands in your terminal. Using Swift's Process() method, it makes for a nice looking repository manager, and using SwiftUI's NavigationSplitView it looks great too!
@@ -25,6 +32,9 @@ Newgit has gotten even more features, here's just some of them
 - Edit **README.md** files quickly right in Newgit with a built in editor for it.
 - Place files in **.gitignore** in a single click
 - Use **Siri Shortcuts** to make automations or control your repositories by just typing in Spotlight
+- (New) Organize your repositories with **Groups**
+- (New) Add **documentation** to your project
+- (New) **Project View** shows all of your project in one quick view by double clicking on the project tab
 
 ## Get set up
 
@@ -33,7 +43,9 @@ Newgit has gotten even more features, here's just some of them
 This app has the following requirements 
 
 macOS Sonoma 14.5 Minimum macOS Tahoe recommended
+
 HomeBrew package manager (https://brew.sh)
+
 GitHub CLI (https://cli.github.com)
 
 You can sign into GitHub CLI by typing in "gh auth login" into your terminal and following the steps. Afterwards you can launch Newgit and it should say Welcome.
@@ -57,4 +69,5 @@ but in all seriousness. I don't mind you using this program as long as you credi
 I would love to know if you use Newgit, either press that little star icon at the top or email me at ariel@prettycoolwebsite.com
 
 Thanks! 
+
 Ariel

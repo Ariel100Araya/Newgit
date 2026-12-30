@@ -145,8 +145,8 @@ struct IssueDetailView: View {
                 }
             }
             .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(minWidth: 360, minHeight: 200)
+            .frame(minWidth: 240, maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

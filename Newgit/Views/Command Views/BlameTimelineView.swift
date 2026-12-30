@@ -71,6 +71,7 @@ struct BlameTimelineView: View {
                     } label: {
                         HStack {
                             Text(file)
+                                .foregroundStyle(.primary)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer()
@@ -79,14 +80,10 @@ struct BlameTimelineView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
+                        .padding(.vertical, 3)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .listRowBackground(
-                        selectedFile == file
-                            ? Color.accentColor.opacity(0.14)
-                            : Color.clear
-                    )
                 }
                 .listStyle(.plain)
             }

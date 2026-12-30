@@ -55,6 +55,8 @@ struct IssuesView: View {
             }
         }
         .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
         .onAppear { fetchIssues() }
         .onChange(of: selectedIssue) { old, new in
             if let s = new {

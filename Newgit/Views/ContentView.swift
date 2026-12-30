@@ -76,6 +76,7 @@ struct ContentView: View {
         return sortedRepos.filter { !grouped.contains($0.id) }
     }
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.openWindow) private var openWindow
     @EnvironmentObject private var commandCenter: AppCommandCenter
     @State var showAddRepo = false
     @State var showAddNewRepo = false
@@ -453,9 +454,20 @@ struct ContentView: View {
             }
         }
         .tag(SidebarSelection.repo(repo.id))
+        .contentShape(Rectangle())
         .accessibilityIdentifier("sidebar-repo-\(repo.name)")
+        .help("Double-click to open \(repo.name) in a new Project window")
+        .simultaneousGesture(TapGesture(count: 2).onEnded {
+            openProjectWindow(for: repo)
+        })
         .draggable(Self.repoDragPrefix + repo.id.uuidString)
         .contextMenu {
+            Button {
+                openProjectWindow(for: repo)
+            } label: {
+                Label("Open in New Window", systemImage: "macwindow.badge.plus")
+            }
+            Divider()
             Menu("Move to Group") {
                 if groupID != nil {
                     Button("Saved Repositories") {
@@ -491,6 +503,11 @@ struct ContentView: View {
                 showDeleteDialog = true
             }
         }
+    }
+
+    private func openProjectWindow(for repo: SavedRepo) {
+        sidebarSelection = .repo(repo.id)
+        openWindow(id: ProjectView.windowID, value: repo.id)
     }
 
     @ViewBuilder

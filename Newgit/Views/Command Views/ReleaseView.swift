@@ -19,6 +19,7 @@ struct ReleaseView: View {
     @State private var tag: String = ""
     @State private var releaseTitle: String = ""
     @State private var notes: String = ""
+    @State private var saveAsDraft: Bool = false
     @State private var selectedFiles: [URL] = []
 
     @State private var isCreating: Bool = false
@@ -29,6 +30,7 @@ struct ReleaseView: View {
 
     // File importer flag (fallback to pick files)
     @State private var showFileImporter: Bool = false
+    @State private var showMarkdownNotesEditor: Bool = false
 
     // Optimistic UI state: show a success panel immediately when release starts
     @State private var showSuccessView: Bool = false
@@ -36,7 +38,7 @@ struct ReleaseView: View {
     @FocusState private var tagFieldFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(spacing: 0) {
             if showSuccessView {
                 // Compact PushView-style success UI: show only the checkmark + message and confetti.
                 VStack {
@@ -47,60 +49,92 @@ struct ReleaseView: View {
                         .font(.largeTitle)
                         .padding()
                         .confettiCannon(trigger: $trigger)
-                    Text("It’s on it’s way!")
+                    Text(saveAsDraft ? "Draft saved!" : "It’s on it’s way!")
                         .padding()
                         .font(.system(.title2, weight: .bold))
                 }
                 .padding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                // Regular form
-                VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        TextField("Tag (e.g. v1.0.0)", text: $tag)
-                            .textFieldStyle(RoundedBorderTextFieldStyle())
-                            .focused($tagFieldFocused)
-                            .onSubmit { createRelease() }
-
-                        TextField("Title (optional)", text: $releaseTitle)
-                            .textFieldStyle(RoundedBorderTextFieldStyle())
-
-                        Text("Notes / Description")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                        TextEditor(text: $notes)
-                            .frame(height: 50)
-                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.gray.opacity(0.2)))
-                    }
-                    .navigationTitle("Create GitHub Release")
-                    .toolbar {
-                        ToolbarItemGroup(placement: .automatic) {
-                            // Toggle show closed/all issues
-                            Button(action: { createRelease() }) {
-                                Text(isCreating ? "Creating…" : "Create Release")
-                            }
-                            .disabled(isCreating || tag.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            .keyboardShortcut(.defaultAction)
-                            .buttonStyle(.borderedProminent)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Create GitHub Release")
+                                .font(.title2)
+                                .bold()
+                            Text("Publish a new release tag, notes, and optional assets to GitHub")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                         }
-                    }
-                    // Drag & drop area
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Assets")
-                            .font(.headline)
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 8)
-                                .strokeBorder(Color.gray.opacity(0.3), lineWidth: 2)
-                                .background(Color(NSColor.windowBackgroundColor))
-                                .frame(minHeight: 60)
+                        .padding(.bottom, 2)
 
-                            VStack {
-                                if selectedFiles.isEmpty {
-                                    Text("Drag and drop files here or click \"Add files\"")
-                                        .foregroundColor(.secondary)
-                                        .multilineTextAlignment(.center)
-                                        .padding()
-                                } else {
-                                    ScrollView {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Tag")
+                                .font(.headline)
+                            TextField("e.g. v1.0.0", text: $tag)
+                                .textFieldStyle(.roundedBorder)
+                                .focused($tagFieldFocused)
+                                .onSubmit { createRelease() }
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Title")
+                                .font(.headline)
+                            TextField("Optional release title", text: $releaseTitle)
+                                .textFieldStyle(.roundedBorder)
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("Notes / Description")
+                                    .font(.headline)
+                                Spacer()
+                                Button {
+                                    showMarkdownNotesEditor = true
+                                } label: {
+                                    Label("Markdown Editor", systemImage: "doc.richtext")
+                                }
+                                .buttonStyle(.borderless)
+                                .controlSize(.small)
+                                .help("Edit release notes using the rich Markdown editor")
+                            }
+                            TextEditor(text: $notes)
+                                .frame(minHeight: 72, maxHeight: 140)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .stroke(Color.gray.opacity(0.25))
+                                )
+                        }
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Toggle("Save as draft", isOn: $saveAsDraft)
+                                .font(.headline)
+                            Text("Draft releases stay unpublished until you're ready to publish them on GitHub.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        // Drag & drop area
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Assets")
+                                .font(.headline)
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 8)
+                                    .strokeBorder(Color.gray.opacity(0.3), lineWidth: 1.5)
+                                    .background(
+                                        Color(nsColor: .controlBackgroundColor).opacity(0.6),
+                                        in: RoundedRectangle(cornerRadius: 8)
+                                    )
+                                    .frame(minHeight: 88)
+
+                                VStack(spacing: 8) {
+                                    if selectedFiles.isEmpty {
+                                        Text("Drag and drop files here or click \"Add files…\"")
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                            .multilineTextAlignment(.center)
+                                            .padding(.top, 8)
+                                    } else {
                                         VStack(alignment: .leading, spacing: 6) {
                                             ForEach(selectedFiles, id: \.self) { url in
                                                 HStack {
@@ -108,63 +142,92 @@ struct ReleaseView: View {
                                                         .resizable()
                                                         .frame(width: 18, height: 18)
                                                     Text(url.lastPathComponent)
+                                                        .lineLimit(1)
+                                                        .truncationMode(.middle)
                                                     Spacer()
                                                     Button(action: { removeFile(url) }) {
                                                         Image(systemName: "xmark.circle")
                                                     }
-                                                    .buttonStyle(BorderlessButtonStyle())
+                                                    .buttonStyle(.borderless)
                                                 }
                                                 .padding(.vertical, 2)
                                             }
                                         }
-                                        .padding()
+                                        .padding(.horizontal, 4)
+                                    }
+
+                                    HStack(spacing: 8) {
+                                        Spacer()
+                                        Button("Add files…") {
+                                            showFileImporter = true
+                                        }
+                                        Button("Clear") {
+                                            clearFiles()
+                                        }
+                                        .disabled(selectedFiles.isEmpty)
                                     }
                                 }
+                                .padding(12)
+                            }
+                            .onDrop(of: [UTType.fileURL.identifier as String], isTargeted: nil) { providers in
+                                handleDrop(providers)
+                            }
+                        }
 
+                        if showOutput {
+                            Divider()
+                            VStack(alignment: .leading, spacing: 6) {
                                 HStack {
+                                    Text("Command output")
+                                        .font(.headline)
                                     Spacer()
-                                    Button(action: { showFileImporter = true }) {
-                                        Text("Add files…")
-                                    }
-                                    .padding(.trailing)
-
-                                    Button(action: { clearFiles() }) {
-                                        Text("Clear")
-                                    }
-                                    .disabled(selectedFiles.isEmpty)
+                                    Button("Copy") { copyToPasteboard(commandOutput) }
                                 }
-                                .padding([.bottom, .trailing])
+                                ScrollView {
+                                    Text(commandOutput)
+                                        .font(.system(.body, design: .monospaced))
+                                        .padding(10)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .frame(minHeight: 100, maxHeight: 220)
+                                .background(
+                                    Color(nsColor: .controlBackgroundColor),
+                                    in: RoundedRectangle(cornerRadius: 8)
+                                )
                             }
-                            .padding()
-                        }
-                        .onDrop(of: [UTType.fileURL.identifier as String], isTargeted: nil) { providers in
-                            handleDrop(providers)
-                        }
-                    }
-                    if showOutput {
-                        Divider()
-                        VStack(alignment: .leading) {
-                            HStack {
-                                Text("Command output")
-                                    .font(.headline)
-                                Spacer()
-                                Button("Copy") { copyToPasteboard(commandOutput) }
-                            }
-                            ScrollView {
-                                Text(commandOutput)
-                                    .font(.system(.body, design: .monospaced))
-                                    .padding()
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .frame(minHeight: 160, maxHeight: 360)
-                            .background(Color(NSColor.windowBackgroundColor))
-                            .cornerRadius(8)
                         }
                     }
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding()
+
+                Divider()
+
+                HStack(spacing: 10) {
+                    if isCreating {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+
+                    Spacer()
+
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                    .keyboardShortcut(.cancelAction)
+
+                    Button(isCreating ? (saveAsDraft ? "Saving…" : "Creating…") : (saveAsDraft ? "Save Draft" : "Create Release")) {
+                        createRelease()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(isCreating || tag.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 14)
             }
         }
+        .navigationTitle("Create GitHub Release")
         .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             switch result {
             case .success(let urls):
@@ -176,7 +239,16 @@ struct ReleaseView: View {
         .alert(isPresented: $showErrorAlert) {
             Alert(title: Text("Release Failed"), message: Text(errorSummary), dismissButton: .default(Text("OK")))
         }
-        .frame(minWidth: 600, minHeight: 50)
+        .sheet(isPresented: $showMarkdownNotesEditor) {
+            ReleaseNotesMarkdownEditorSheet(
+                projectDirectory: projectDirectory,
+                releaseTitle: releaseTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? (tag.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "New Release" : tag)
+                    : releaseTitle,
+                notes: $notes
+            )
+        }
+        .frame(minWidth: 500, idealWidth: 540, minHeight: 420)
     }
 
     // MARK: - File helpers
@@ -261,6 +333,9 @@ struct ReleaseView: View {
 
             DispatchQueue.global(qos: .userInitiated).async {
                 var args: [String] = ["release", "create", t]
+                if self.saveAsDraft {
+                    args.append("--draft")
+                }
                 if !self.releaseTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     args.append("--title")
                     args.append(self.releaseTitle)
@@ -406,6 +481,89 @@ struct ReleaseView: View {
                     }
                 }
             }
+        }
+    }
+}
+
+private struct ReleaseNotesMarkdownEditorSheet: View {
+    let projectDirectory: String
+    let releaseTitle: String
+    @Binding var notes: String
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var editorController = RichMarkdownEditorController()
+    @State private var editedMarkdown: String = ""
+    @State private var hasUnsavedChanges: Bool = false
+    @State private var statusMessage: String? = nil
+    @State private var showMarkdownSource: Bool = false
+    @State private var sourceSyncRevision: Int = 0
+    @State private var editorRevision: UUID = UUID()
+    @State private var showingDiscardAlert: Bool = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Edit Release Notes")
+                        .font(.title2)
+                        .bold()
+                    Text(releaseTitle)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .padding()
+
+            Divider()
+
+            RichReadmeEditorWorkspace(
+                projectDirectory: projectDirectory,
+                controller: editorController,
+                editedMarkdown: $editedMarkdown,
+                hasUnsavedChanges: $hasUnsavedChanges,
+                statusMessage: $statusMessage,
+                showMarkdownSource: $showMarkdownSource,
+                sourceSyncRevision: $sourceSyncRevision,
+                editorRevision: editorRevision,
+                minSheetHeight: 360,
+                onManageAssets: nil,
+                onCancel: requestCancel,
+                onSave: { saveNotes(closeAfterSave: false) },
+                onSaveAndDone: { saveNotes(closeAfterSave: true) }
+            )
+        }
+        .frame(minWidth: 820, minHeight: 560)
+        .onAppear {
+            editorController.projectDirectory = projectDirectory
+            editedMarkdown = notes
+            hasUnsavedChanges = false
+            statusMessage = nil
+            editorRevision = UUID()
+        }
+        .alert("Discard unsaved changes?", isPresented: $showingDiscardAlert) {
+            Button("Keep Editing", role: .cancel) {}
+            Button("Discard", role: .destructive) {
+                dismiss()
+            }
+        } message: {
+            Text("Your edits to the release notes haven't been saved yet.")
+        }
+    }
+
+    private func requestCancel() {
+        if hasUnsavedChanges {
+            showingDiscardAlert = true
+        } else {
+            dismiss()
+        }
+    }
+
+    private func saveNotes(closeAfterSave: Bool) {
+        notes = editedMarkdown
+        hasUnsavedChanges = false
+        statusMessage = "Applied"
+        if closeAfterSave {
+            dismiss()
         }
     }
 }

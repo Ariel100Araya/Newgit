@@ -1,0 +1,87 @@
+<section id="overview" title="Overview">
+# Newgit
+
+Welcome to the documentation for Newgit.
+
+<search />
+
+<tableofcontents />
+</section>
+
+<section id="the-philosophy" title="The Philosophy">
+# The Philosophy
+
+Newgit is a program that lives on your Mac and that can use Git and GitHub to manage your repositories.
+
+<search mode="pageonly" />
+
+<tableofcontents mode="subsections" />
+
+## How does it work
+
+Swift has a Process() funtion that would use the terminal for commands, this is typically used for things like calling a different app or checking the file system. This is great for Newgit's use case of using GitHub and Git to get things done and you can see how it works by seeing the log when you build. 
+
+## So... it's just GitHub Desktop
+
+Yes but no, the original idea was to see if I could recreate GitHub Desktop with macOS's SDK (because I believe the original one works on Election) and then I wanted to add more features to the original like Releases, README.md Management, Groups of Repos, and most recently, Documentation. It still does everything GitHub Desktop does, it just does *more* and I hope to add more things in the future
+
+## I want to make something for everyone
+
+Computer programming has changed a TON since when I started my journey (even if that was only 10 years ago at the time of writing) and one of those things that changed is that now, the barrier to entry for programming is the lowest possible, where the only thing limiting someone is their imagination. macOS has a bunch of accessablilty features that makes it easy to use if someone has low vision, needs more contrast, or just changes their theme to dark mode at night. No matter what it is, Newgit is made to be simple for macOS to understand and changes accordingly to what the user wants.
+
+There is also advanced things for people who love GitHub, like adding to .gitignore by right clicking on a file. Checking Pull Requests on a menu, and using Siri Shortcuts to automate your repos. I hope that everyone can enjoy Newgit and I'll continue building for it since it seems like a cool thing to build for.
+
+• Ariel Araya-Madrigal
+
+December 27th, 2026 (Happy one year birthday Newgit!)
+</section>
+
+<section id="newest-updates" title="Newest updates!">
+# Newest updates!
+
+<tableofcontents mode="subsections" />
+
+## December 2026 update
+
+Hi everyone it's been a bit! I got a HUGE update for everyone to start off 2027 great! Let's get started with the features
+
+• Have you ever wanted to organize your repositories, you can now freely rearrange them and sort them by **Groups**
+
+• Document your project for others to work on with Documentation, it adds a new file to your repo called documentation.newgit where you can store and read documentation whenever you need
+
+![Pasted 2026 12 27 at 8.35.20 PM](.newgitdocs/pasted-2026-12-27-at-8-35-20-pm.png)
+
+• Project View is a new way to see everything with the repository you're working on, it's a window that houses your insights, files, issues, pull requests, releases, blame and more
+
+![Pasted 2026 12 29 at 8.12.40 PM](.newgitdocs/pasted-2026-12-29-at-8-12-40-pm.png)
+
+• The README editor has been updated, now it's easier than ever to edit a README file, making it feel more like editing in a Document Editor
+
+• Home View shows an at a glance view of all of your repositories when you open Newgit, you can turn this feature off in settings or by scrolling down.
+
+![Pasted 2026 12 29 at 2.28.08 PM](.newgitdocs/pasted-2026-12-29-at-2-28-08-pm.jpg)
+
+• A lot of the design has become more and more consistent with each other.
+
+Now of course there is still work to be done, but for now, enjoy the new changes!
+
+Ariel (Happy new year!)
+</section>
+
+<section id="how-does-documentation-work" title="How does Documentation work?">
+# How does Documentation work?
+
+Learn a bit about how Newgit adds documentation to a repo
+
+![Pasted 2026 12 27 at 8.01.18 PM](.newgitdocs/pasted-2026-12-27-at-8-01-18-pm.png)
+
+## The background
+
+When you're working on a project, either with other people or just yourself, it's important to document findings, share knowledge, and explain methods.
+
+## documentation.newgit
+
+documentation.newgit is the documentation file for a Repo openable by Newgit. When the documentation tab is open, Newgit automatically checks for this file and if found, adds it into the repositories in the left hand side. This file is a mix of Markdown and custom HTML elements for things like Search and Table of Contents that are < search > and < tableofcontents > respectively. Newgit looks for those tags and adds the element
+
+![Pasted 2026 12 27 at 8.35.20 PM](.newgitdocs/pasted-2026-12-27-at-8-35-20-pm.png)
+</section>

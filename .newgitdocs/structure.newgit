@@ -1,0 +1,35 @@
+{
+  "images" : {
+    ".newgitdocs\/pasted-2026-12-27-at-8-01-18-pm.png" : {
+      "byteCount" : 510318,
+      "modifiedAt" : 1798419697.4754615,
+      "sha256" : "0ec3776207307c666d26db54abd4c06e92ade046dd511416077b30aecd4ee65c"
+    },
+    ".newgitdocs\/pasted-2026-12-27-at-8-35-20-pm.png" : {
+      "byteCount" : 404872,
+      "modifiedAt" : 1798421730.9845598,
+      "sha256" : "512d7908cbc5dc9ea7ccf5d779ce5d206c93ad13adb10a12f3876f9c5d1c5e30"
+    },
+    ".newgitdocs\/pasted-2026-12-29-at-2-26-08-pm.jpg" : {
+      "byteCount" : 201716,
+      "modifiedAt" : 1798593135.5022829,
+      "sha256" : "8a9f9d755501b8f026d2acaa6b1a1284080152e98e1ba408f3df4389d7d1c7a0"
+    },
+    ".newgitdocs\/pasted-2026-12-29-at-2-28-08-pm.jpg" : {
+      "byteCount" : 182939,
+      "modifiedAt" : 1798574530.717606,
+      "sha256" : "9b39d224cce40e6ae437f37c2b5b0f67e91d6a99a4f875a306fe0f52b4b30868"
+    },
+    ".newgitdocs\/pasted-2026-12-29-at-5-18-17-pm.png" : {
+      "byteCount" : 567608,
+      "modifiedAt" : 1798582963.2513602,
+      "sha256" : "a8bffcede49bc8affbfa285f1d4d932e65841afa170a0ee4179ba8c7805ba532"
+    },
+    ".newgitdocs\/pasted-2026-12-29-at-8-12-40-pm.png" : {
+      "byteCount" : 1207427,
+      "modifiedAt" : 1798593179.264113,
+      "sha256" : "044c35002a02008c61916836cee55b4f43b912eb84fc681ea0421bfb0f038f2c"
+    }
+  },
+  "version" : 1
+}

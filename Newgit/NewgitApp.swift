@@ -47,6 +47,27 @@ struct NewgitApp: App {
         }
 #endif
 #if os(macOS)
+        Window("Documentation", id: DocumentationView.windowID) {
+            DocumentationView()
+                .modelContainer(modelContainer)
+        }
+
+        WindowGroup("Documentation", id: DocumentationView.repoWindowID, for: UUID.self) { $repoID in
+            if let repoID {
+                DocumentationView(standaloneRepoID: repoID)
+                    .modelContainer(modelContainer)
+            }
+        }
+        .defaultSize(width: 900, height: 680)
+
+        WindowGroup("Project", id: ProjectView.windowID, for: UUID.self) { $repoID in
+            if let repoID {
+                ProjectView(repoID: repoID)
+                    .modelContainer(modelContainer)
+            }
+        }
+        .defaultSize(width: 1120, height: 740)
+
         Settings {
             LaunchSettingsView()
         }
@@ -255,6 +276,7 @@ private func touchBarButton(_ title: String, action: @escaping () -> Void) -> so
 #if os(macOS)
 private struct NewgitMenuCommands: Commands {
     @ObservedObject var commandCenter: AppCommandCenter
+    @Environment(\.openWindow) private var openWindow
 
     private var selectedPath: String? {
         commandCenter.selectedRepositoryPath
@@ -390,6 +412,12 @@ private struct NewgitMenuCommands: Commands {
                 NotificationCenter.default.post(name: .newgitOpenGitHubInSelectedRepo, object: selectedPath)
             }
             .disabled(!hasSelection)
+        }
+
+        CommandGroup(replacing: .help) {
+            Button("Documentation") {
+                openWindow(id: DocumentationView.windowID)
+            }
         }
     }
 }

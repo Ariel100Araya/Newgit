@@ -12,6 +12,8 @@ import UniformTypeIdentifiers
 struct ReadmeEditorView: View {
     let projectDirectory: String
     let repoTitle: String
+    var fileName: String = "README.md"
+    var editorTitle: String = "Edit README"
     let onSave: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -27,7 +29,7 @@ struct ReadmeEditorView: View {
     @State private var imageURL = ""
 
     private var readmeURL: URL {
-        URL(fileURLWithPath: projectDirectory).appendingPathComponent("README.md")
+        URL(fileURLWithPath: projectDirectory).appendingPathComponent(fileName)
     }
 
     var body: some View {
@@ -58,7 +60,7 @@ struct ReadmeEditorView: View {
     private var editorHeader: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Edit README")
+                Text(editorTitle)
                     .font(.title2)
                     .bold()
                 Text(repoTitle)
@@ -160,7 +162,7 @@ struct ReadmeEditorView: View {
 
     private var footerBar: some View {
         HStack {
-            Text(statusMessage.isEmpty ? "README.md" : statusMessage)
+            Text(statusMessage.isEmpty ? fileName : statusMessage)
                 .foregroundStyle(statusMessage.isEmpty ? .secondary : .primary)
             Spacer()
             Button("Cancel") {
@@ -245,22 +247,22 @@ struct ReadmeEditorView: View {
                 Write what this project does, how to get started, and anything people should know before they use it.
                 """
             }
-            statusMessage = "Loaded README.md"
+            statusMessage = "Loaded \(fileName)"
         } catch {
-            statusMessage = "Could not load README: \(error.localizedDescription)"
+            statusMessage = "Could not load \(fileName): \(error.localizedDescription)"
         }
     }
 
     private func saveReadme(closeAfterSave: Bool = false) {
         do {
             try markdown.write(to: readmeURL, atomically: true, encoding: .utf8)
-            statusMessage = "Saved README.md"
+            statusMessage = "Saved \(fileName)"
             onSave()
             if closeAfterSave {
                 dismiss()
             }
         } catch {
-            statusMessage = "Could not save README: \(error.localizedDescription)"
+            statusMessage = "Could not save \(fileName): \(error.localizedDescription)"
         }
     }
 
@@ -433,20 +435,106 @@ private enum ReadmeHeadingLevel: String, CaseIterable, Identifiable {
     }
 }
 
-private struct ReadmePreview: View {
+struct ReadmePreviewMatch: Identifiable, Equatable {
+    let blockIndex: Int
+    let heading: String?
+    let text: String
+
+    var id: Int { blockIndex }
+}
+
+struct ReadmePreviewHeading: Identifiable, Equatable {
+    let blockIndex: Int
+    let level: Int
+    let title: String
+
+    var id: Int { blockIndex }
+}
+
+struct ReadmeBlockFramePreferenceKey: PreferenceKey {
+    static var defaultValue: [String: CGRect] = [:]
+
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, latest in latest })
+    }
+}
+
+struct ReadmePreview: View {
     let markdown: String
     let projectDirectory: String
+    var wrapsInScrollView: Bool = true
+    var highlightQuery: String? = nil
+    var highlightedBlockIndex: Int? = nil
+    var highlightOpacity: Double = 1.0
+    var blockIDPrefix: String? = nil
+    var coordinateSpaceName: String? = nil
+
+    static func headings(in markdown: String) -> [ReadmePreviewHeading] {
+        let blocks = ReadmePreviewParser.blocks(from: markdown)
+        return blocks.enumerated().compactMap { index, block in
+            guard case .heading(let level, let text) = block else { return nil }
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return nil }
+            return ReadmePreviewHeading(blockIndex: index, level: level, title: trimmed)
+        }
+    }
+
+    static func matches(in markdown: String, query: String) -> [ReadmePreviewMatch] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+
+        let blocks = ReadmePreviewParser.blocks(from: markdown)
+        var results: [ReadmePreviewMatch] = []
+        var latestHeading: String? = nil
+
+        for (index, block) in blocks.enumerated() {
+            if case .heading(_, let headingText) = block {
+                latestHeading = headingText
+            }
+            guard let blockText = block.searchableText else { continue }
+            if blockText.range(of: trimmed, options: .caseInsensitive) != nil {
+                let firstMatchingLine = blockText
+                    .components(separatedBy: .newlines)
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                    .first { !$0.isEmpty && $0.range(of: trimmed, options: .caseInsensitive) != nil }
+                    ?? blockText.trimmingCharacters(in: .whitespacesAndNewlines)
+                results.append(
+                    ReadmePreviewMatch(
+                        blockIndex: index,
+                        heading: latestHeading,
+                        text: firstMatchingLine
+                    )
+                )
+            }
+        }
+
+        return results
+    }
 
     private var blocks: [ReadmePreviewBlock] {
         ReadmePreviewParser.blocks(from: markdown)
     }
 
+    private var activeHighlightQuery: String? {
+        guard let trimmed = highlightQuery?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else {
+            return nil
+        }
+        return trimmed
+    }
+
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                    blockView(block)
+        if wrapsInScrollView {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    blockList
                 }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .padding()
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                blockList
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .padding()
@@ -454,17 +542,56 @@ private struct ReadmePreview: View {
     }
 
     @ViewBuilder
-    private func blockView(_ block: ReadmePreviewBlock) -> some View {
+    private var blockList: some View {
+        let items = blocks.enumerated().map { index, block in
+            (anchorID: blockAnchorID(for: index), index: index, block: block)
+        }
+        ForEach(items, id: \.anchorID) { item in
+            let isActiveBlock = highlightedBlockIndex == item.index
+            blockView(item.block, isActiveBlock: isActiveBlock)
+                .padding(.horizontal, isActiveBlock ? 6 : 0)
+                .padding(.vertical, isActiveBlock ? 4 : 0)
+                .background(
+                    isActiveBlock ? Color.yellow.opacity(0.22 * highlightOpacity) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 6)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(isActiveBlock ? Color.yellow.opacity(0.6 * highlightOpacity) : Color.clear, lineWidth: 1)
+                )
+                .background {
+                    if let coordinateSpaceName {
+                        GeometryReader { geo in
+                            Color.clear.preference(
+                                key: ReadmeBlockFramePreferenceKey.self,
+                                value: [item.anchorID: geo.frame(in: .named(coordinateSpaceName))]
+                            )
+                        }
+                    }
+                }
+                .id(item.anchorID)
+        }
+    }
+
+    private func blockAnchorID(for index: Int) -> String {
+        if let blockIDPrefix {
+            return "\(blockIDPrefix)-\(index)"
+        }
+        return "readme-block-\(index)"
+    }
+
+    @ViewBuilder
+    private func blockView(_ block: ReadmePreviewBlock, isActiveBlock: Bool) -> some View {
         switch block {
         case .heading(let level, let text):
-            Text(inlineMarkdown(text))
+            Text(inlineMarkdown(text, isActiveBlock: isActiveBlock))
                 .font(headingFont(for: level))
                 .bold()
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, level == 1 ? 4 : 8)
         case .paragraph(let text):
-            Text(inlineMarkdown(text))
+            Text(inlineMarkdown(text, isActiveBlock: isActiveBlock))
                 .font(.body)
                 .lineSpacing(3)
                 .textSelection(.enabled)
@@ -472,7 +599,7 @@ private struct ReadmePreview: View {
         case .bullet(let text):
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("•")
-                Text(inlineMarkdown(text))
+                Text(inlineMarkdown(text, isActiveBlock: isActiveBlock))
                     .textSelection(.enabled)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -480,7 +607,7 @@ private struct ReadmePreview: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(number).")
                     .monospacedDigit()
-                Text(inlineMarkdown(text))
+                Text(inlineMarkdown(text, isActiveBlock: isActiveBlock))
                     .textSelection(.enabled)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -489,13 +616,13 @@ private struct ReadmePreview: View {
                 Rectangle()
                     .fill(Color.secondary.opacity(0.35))
                     .frame(width: 3)
-                Text(inlineMarkdown(text))
+                Text(inlineMarkdown(text, isActiveBlock: isActiveBlock))
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         case .code(let text):
-            Text(text)
+            Text(applyingHighlight(to: AttributedString(text), isActiveBlock: isActiveBlock))
                 .font(.system(.body, design: .monospaced))
                 .textSelection(.enabled)
                 .padding(10)
@@ -519,29 +646,45 @@ private struct ReadmePreview: View {
         }
     }
 
-    private func inlineMarkdown(_ text: String) -> AttributedString {
+    private func inlineMarkdown(_ text: String, isActiveBlock: Bool) -> AttributedString {
         let parts = text.components(separatedBy: "<u>")
-        guard parts.count > 1 else {
-            return parsedInlineMarkdown(text)
+        let rendered: AttributedString
+        if parts.count <= 1 {
+            rendered = parsedInlineMarkdown(text)
+        } else {
+            var result = AttributedString()
+            for (index, part) in parts.enumerated() {
+                if index == 0 {
+                    result += parsedInlineMarkdown(part)
+                    continue
+                }
+
+                let underlineParts = part.components(separatedBy: "</u>")
+                if let underlined = underlineParts.first {
+                    var underlinedText = parsedInlineMarkdown(underlined)
+                    underlinedText.underlineStyle = .single
+                    result += underlinedText
+                }
+
+                if underlineParts.count > 1 {
+                    result += parsedInlineMarkdown(underlineParts.dropFirst().joined(separator: "</u>"))
+                }
+            }
+            rendered = result
         }
+        return applyingHighlight(to: rendered, isActiveBlock: isActiveBlock)
+    }
 
-        var result = AttributedString()
-        for (index, part) in parts.enumerated() {
-            if index == 0 {
-                result += parsedInlineMarkdown(part)
-                continue
-            }
+    private func applyingHighlight(to attributed: AttributedString, isActiveBlock: Bool) -> AttributedString {
+        guard let needle = activeHighlightQuery, highlightOpacity > 0 else { return attributed }
+        var result = attributed
+        var searchStart = result.startIndex
+        let highlightColor = Color.yellow.opacity((isActiveBlock ? 0.55 : 0.35) * highlightOpacity)
 
-            let underlineParts = part.components(separatedBy: "</u>")
-            if let underlined = underlineParts.first {
-                var underlinedText = parsedInlineMarkdown(underlined)
-                underlinedText.underlineStyle = .single
-                result += underlinedText
-            }
-
-            if underlineParts.count > 1 {
-                result += parsedInlineMarkdown(underlineParts.dropFirst().joined(separator: "</u>"))
-            }
+        while searchStart < result.endIndex,
+              let range = result[searchStart..<result.endIndex].range(of: needle, options: [.caseInsensitive]) {
+            result[range].backgroundColor = highlightColor
+            searchStart = range.upperBound
         }
         return result
     }
@@ -682,6 +825,22 @@ private extension ReadmePreviewBlock {
     var isSpace: Bool {
         if case .space = self { return true }
         return false
+    }
+
+    var searchableText: String? {
+        switch self {
+        case .heading(_, let text),
+             .paragraph(let text),
+             .bullet(let text),
+             .numbered(_, let text),
+             .quote(let text),
+             .code(let text):
+            return text
+        case .image(let alt, _):
+            return alt.isEmpty ? nil : alt
+        case .space:
+            return nil
+        }
     }
 }
 

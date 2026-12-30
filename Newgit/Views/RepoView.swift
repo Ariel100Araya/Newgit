@@ -107,7 +107,7 @@ struct RepoView: View {
         anyView = AnyView(anyView.sheet(isPresented: $showPRSheet) { pullRequestSheet })
         anyView = AnyView(anyView.sheet(isPresented: $showStashSheet) { stashSheet })
         anyView = AnyView(anyView.sheet(isPresented: $showReadmeEditor) {
-            ReadmeEditorView(projectDirectory: projectDirectory, repoTitle: repoTitle) {
+            RichReadmeEditorSheet(projectDirectory: projectDirectory, repoTitle: repoTitle) {
                 refreshRepositoryState()
             }
         })

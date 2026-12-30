@@ -25,6 +25,6 @@ struct IssueListView: View {
             .buttonStyle(.plain)
         }
         .listStyle(.plain)
-        .frame(minWidth: 340, minHeight: 200)
+        .frame(minWidth: 200, idealWidth: 260, maxWidth: 340, minHeight: 200, maxHeight: .infinity)
     }
 }

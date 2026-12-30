@@ -38,6 +38,8 @@ struct PullRequestsView: View {
             }
         }
         .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
         .onAppear { fetchPullRequests() }
         .onChange(of: selectedPR) { old, new in
             if let s = new { fetchComments(for: s) }
